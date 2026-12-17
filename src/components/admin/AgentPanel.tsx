@@ -29,9 +29,12 @@ const KIND_LABEL: Record<AgentDraft["kind"], { label: string; style: string }> =
 export default function AgentPanel({
   requestId,
   onSent,
+  refreshKey = 0,
 }: {
   requestId: string;
   onSent: () => void;
+  // Change this to reload the conversation (e.g. after a manual reply).
+  refreshKey?: number;
 }) {
   const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [draft, setDraft] = useState<AgentDraft | null>(null);
@@ -72,6 +75,15 @@ export default function AgentPanel({
   useEffect(() => {
     load();
   }, [load]);
+
+  // Reload only the conversation so unsent edits to a draft aren't lost.
+  useEffect(() => {
+    if (!refreshKey) return;
+    fetch(`/api/admin/requests/${requestId}/agent`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => data && setMessages(data.messages))
+      .catch(() => {});
+  }, [refreshKey, requestId]);
 
   const generate = async (withReply: boolean) => {
     setBusy(withReply ? "reply" : "generate");

@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import AgentPanel from "@/components/admin/AgentPanel";
+import CustomerReplyBox from "@/components/admin/CustomerReplyBox";
 
 interface RepairRequest {
   id: string;
@@ -136,6 +137,8 @@ export default function RequestDetailPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  // Bumped after a manual reply so the conversation in AgentPanel reloads.
+  const [conversationVersion, setConversationVersion] = useState(0);
 
   // Quote state
   const [quoteAmountDollars, setQuoteAmountDollars] = useState("");
@@ -483,7 +486,15 @@ export default function RequestDetailPage() {
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-6">
             {/* Repair agent */}
-            <AgentPanel requestId={request.id} onSent={fetchRequest} />
+            <AgentPanel requestId={request.id} onSent={fetchRequest} refreshKey={conversationVersion} />
+
+            {/* Manual reply */}
+            <CustomerReplyBox
+              requestId={request.id}
+              ticketNumber={request.ticketNumber}
+              customerEmail={request.customerEmail}
+              onSent={() => setConversationVersion((v) => v + 1)}
+            />
 
             {/* Device Info */}
             <div className="bg-white rounded-xl shadow-sm p-6">

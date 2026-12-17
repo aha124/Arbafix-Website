@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { sendTicketMessageEmail } from "@/lib/email";
+import { sendCustomerMessage, ticketSubject, TicketMessageError } from "@/lib/ticketMessages";
 import { createAndSendQuote, QuoteError } from "@/lib/quotes";
 import { recordOutbound } from "@/lib/agent/repairAgent";
 
@@ -40,11 +40,7 @@ export async function POST(
       }
     }
 
-    let finalSubject = (subject && String(subject).trim()) || `Your repair request ${ticket.ticketNumber}`;
-    // Keep the ticket number in the subject so customer replies match back to this ticket.
-    if (!finalSubject.toUpperCase().includes(ticket.ticketNumber)) {
-      finalSubject = `${finalSubject} (${ticket.ticketNumber})`;
-    }
+    const finalSubject = ticketSubject(ticket.ticketNumber, subject);
 
     if (sendAs === "quote") {
       await createAndSendQuote({
@@ -59,15 +55,7 @@ export async function POST(
         `${emailBody.trim()}\n\n[Quote sent: $${(quoteAmount / 100).toFixed(2)}, ${depositPercent}% deposit, Stripe payment link included]`
       );
     } else {
-      const result = await sendTicketMessageEmail({
-        customerEmail: ticket.customerEmail,
-        subject: finalSubject,
-        body: emailBody,
-      });
-      if (!result.success) {
-        return NextResponse.json({ error: "Email failed to send" }, { status: 502 });
-      }
-      await recordOutbound(id, emailBody.trim());
+      await sendCustomerMessage(id, emailBody, finalSubject);
     }
 
     if (draftId) {
@@ -76,7 +64,7 @@ export async function POST(
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    if (error instanceof QuoteError) {
+    if (error instanceof QuoteError || error instanceof TicketMessageError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     console.error("[agent/send] Error:", error);

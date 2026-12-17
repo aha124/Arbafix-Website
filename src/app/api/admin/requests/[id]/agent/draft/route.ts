@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { AuthenticationError } from "@anthropic-ai/sdk";
 import { generateDraft, recordCustomerReply } from "@/lib/agent/repairAgent";
 
 export const maxDuration = 60;
@@ -25,6 +26,12 @@ export async function POST(
     return NextResponse.json({ draft });
   } catch (error) {
     console.error("[agent/draft] Error:", error);
+    if (error instanceof AuthenticationError) {
+      return NextResponse.json(
+        { error: "Anthropic rejected ANTHROPIC_API_KEY. Replace it in Vercel's environment variables and redeploy." },
+        { status: 502 }
+      );
+    }
     const message = error instanceof Error ? error.message : "Failed to generate draft";
     return NextResponse.json({ error: message }, { status: 500 });
   }
